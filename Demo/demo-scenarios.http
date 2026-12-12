@@ -1,0 +1,82 @@
+### Demo scenarios (VS Code "REST Client" / Rider / Visual Studio .http)
+### Users: 1 = buyer, 2 = admin (manager), 3 = manager2
+@host = https://localhost:5001
+
+### A) Small order (1,035.00) - buyer confirms -> goes straight to 'purchase'
+# @name small
+POST {{host}}/api/purchase-orders
+X-User-Id: 1
+Content-Type: application/json
+
+{ "vendorID": 1, "lines": [ { "productID": 1, "quantity": 90, "unitPrice": 10.00, "taxRate": 15 } ] }
+
+###
+POST {{host}}/api/purchase-orders/1/confirm
+X-User-Id: 1
+
+### B) Large order (55,200.00) - buyer confirms -> 'to approve'
+POST {{host}}/api/purchase-orders
+X-User-Id: 1
+Content-Type: application/json
+
+{ "vendorID": 2, "lines": [ { "productID": 3, "quantity": 60, "unitPrice": 800.00, "taxRate": 15 } ] }
+
+###
+POST {{host}}/api/purchase-orders/2/confirm
+X-User-Id: 1
+
+### B-3) Buyer tries to approve -> 403
+POST {{host}}/api/purchase-orders/2/approve
+X-User-Id: 1
+
+### C) Manager approves -> 'purchase'
+POST {{host}}/api/purchase-orders/2/approve
+X-User-Id: 2
+
+### D) Invalid transition: approve again -> 409
+POST {{host}}/api/purchase-orders/2/approve
+X-User-Id: 3
+
+### Inspect (shows lines + history)
+GET {{host}}/api/purchase-orders/2
+
+### ------------------ BEFORE the new rule: manager creates + confirms own large order (Odoo P00017)
+POST {{host}}/api/purchase-orders
+X-User-Id: 2
+Content-Type: application/json
+
+{ "vendorID": 2, "lines": [ { "productID": 2, "quantity": 600, "unitPrice": 14.40, "taxRate": 15 } ] }
+
+###
+POST {{host}}/api/purchase-orders/3/confirm
+X-User-Id: 2
+# -> status 'purchase' immediately (approved by himself)
+
+### ------------------ TURN THE NEW RULE ON
+PUT {{host}}/api/purchase-settings
+X-User-Id: 2
+Content-Type: application/json
+
+{ "preventSelfApproval": true }
+
+### AFTER the rule: same scenario
+POST {{host}}/api/purchase-orders
+X-User-Id: 2
+Content-Type: application/json
+
+{ "vendorID": 2, "lines": [ { "productID": 2, "quantity": 600, "unitPrice": 14.40, "taxRate": 15 } ] }
+
+###
+POST {{host}}/api/purchase-orders/4/confirm
+X-User-Id: 2
+# -> status 'to approve'
+
+###
+POST {{host}}/api/purchase-orders/4/approve
+X-User-Id: 2
+# -> 403 "You cannot approve a purchase order that you created yourself."
+
+###
+POST {{host}}/api/purchase-orders/4/approve
+X-User-Id: 3
+# -> 200, approved by manager2

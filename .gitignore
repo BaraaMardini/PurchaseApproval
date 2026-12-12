@@ -1,0 +1,14 @@
+.vs/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+TestResults/
+coverage/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.Development.json
