@@ -64,8 +64,8 @@ async function call<T>(method: string, url: string, body?: unknown, emptyList?: 
   return result.data
 }
 
+type LookupUser = { id: number; name: string; isManager: boolean }
 type Lookups = {
-  users: { id: number; name: string; isManager: boolean }[]
   vendors: { id: number; name: string }[]
   products: { id: number; code: string; name: string; unitPrice: number }[]
 }
@@ -110,8 +110,14 @@ const purchase = {
   action: (id: number, action: string) => call<RawOrder>('POST', `/purchase-orders/${id}/${action}`),
 }
 export const api = {
-  lookups: () => call<Lookups>('GET', '/purchase-lookups'),
-  users: async (): Promise<User[]> => (await call<Lookups>('GET', '/purchase-lookups')).users.map(u => ({
+  lookups: async (): Promise<Lookups> => {
+    const [vendors, products] = await Promise.all([
+      call<Lookups['vendors']>('GET', '/vendors'),
+      call<Lookups['products']>('GET', '/products'),
+    ])
+    return { vendors, products }
+  },
+  users: async (): Promise<User[]> => (await call<LookupUser[]>('GET', '/users')).map(u => ({
     id: u.id, name: u.name, jobTitle: u.isManager ? 'Purchase Manager' : 'Buyer',
     isAdmin: u.isManager, groups: [u.isManager ? 'purchase.group_purchase_manager' : 'purchase.group_purchase_user'],
   })),

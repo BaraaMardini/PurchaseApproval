@@ -12,16 +12,24 @@ Database/
   01_Schema.sql          الجداول + View + Sequence  (يعيد إنشاء القاعدة PurchaseApprovalDb)
   02_SeedData.sql        مستخدمون، موردون، منتجات، حالات، إعدادات
   03_StoredProcedures.sql
-  00_FullSetup.sql       الثلاثة مجمّعة في ملف واحد
+  00_FullSetup.sql       تهيئة كاملة لقاعدة جديدة
+  04_PurchaseLookups.sql  إضافة إجراءات القوائم إلى قاعدة موجودة
 Src/
   Controllers/  PurchaseOrderController, PurchaseSettingsController
   Services/     PurchaseOrderService, CompanySettingsService, ApprovalPolicy (القواعد النقية)
-  Data/         PurchaseOrderData, UserData, CompanySettingsData, ReaderExtensions
+  DataAccessLayer/  ADO.NET + Stored Procedures لكل مورد
   DTOs/         PurchaseOrderDTOs.cs
-  Shared/       _YourExistingHelpers_Stubs.cs   ← للحذف في مشروعك (انظر القسم 5)
+  ApiResult.cs / ApiResponseHelper.cs / enErrorType.cs / ErrorTypeMapper.cs / ConnectionString.cs
 Tests/          ApprovalPolicyTests (بدون قاعدة) + PurchaseApprovalTests (مع SQL Server)
 Demo/           demo-scenarios.http
 ```
+
+### مسارات القوائم
+
+- المستخدمون: `GET /api/users` ← `UserController` → `UserService` → `UserData` → `SP_GetAllActiveUsers`.
+- الموردون: `GET /api/vendors` ← `VendorController` → `VendorService` → `VendorData` → `SP_GetAllVendors`.
+- المنتجات: `GET /api/products` ← `ProductController` → `ProductService` → `ProductData` → `SP_GetAllProducts`.
+- المسار التجميعي `GET /api/purchase-lookups` ما زال متاحًا للعملاء الحاليين. واجهة React تستخدم مسارات الموارد الثلاثة.
 
 ## 2. الجداول (10 + View + Sequence)
 
@@ -69,9 +77,10 @@ Demo/           demo-scenarios.http
 
 ## 5. التشغيل المحلي
 
-المتطلبات هي .NET SDK 8 وSQL Server 2016+ أو LocalDB وNode.js 22.12+ وnpm. الوحدة تستخدم قاعدة SQL Server الخاصة بها ويمكن تشغيلها مستقلة عن Odoo.
+المتطلبات هي .NET SDK 8 وSQL Server 2016 SP1+ أو LocalDB وNode.js 22.12+ وnpm. الوحدة تستخدم قاعدة SQL Server الخاصة بها ويمكن تشغيلها مستقلة عن Odoo.
 
 1. شغّل `Database/00_FullSetup.sql` في SSMS أو عبر `sqlcmd`. السكربت ينشئ قاعدة `PurchaseApprovalDb` ويعيد إنشاء جداول المشروع إذا كانت القاعدة موجودة. استخدمه على قاعدة عرض فارغة أو بيانات تجريبية قابلة للاستبدال.
+   عند تحديث قاعدة موجودة، اخترها في SSMS وشغّل `Database/04_PurchaseLookups.sql` فقط لإضافة الإجراءات الجديدة مع الحفاظ على الجداول والبيانات.
 2. إعداد الاتصال الافتراضي يستخدم LocalDB ومصادقة Windows. عند استخدام خادم آخر، عيّن `ConnectionStrings__PurchaseDb` محليًا في بيئتك.
 3. من جذر المستودع شغّل الواجهة الخلفية:
 
@@ -112,7 +121,7 @@ Remove-Item Env:PURCHASE_TEST_CONNECTION
 - [تقرير اختيار النظام والميزة](Reports/NM-010-report-1-erp-selection.html)
 - [تقرير تحليل الميزة وخطة فصلها](Reports/NM-010-report-2.html)
 
-افتح ملفات HTML محليًا في المتصفح بعد تنزيل المستودع. شعار التقرير الثاني بجانب الملف في مجلد التقارير.
+افتح ملفات HTML محليًا في المتصفح بعد تنزيل المستودع. شعار التقرير الثاني ومجلد `evidence` موجودان بجانب ملف HTML.
 
 ## 6. الهوية (تبعية خارج الميزة)
 لا يوجد تسجيل دخول: المستخدم الفاعل يأتي من الهيدر `X-User-Id` (1 buyer، 2 admin مدير، 3 manager2 مدير) ويُقرأ دوره من جدول `Users`. في نظام حقيقي يُستبدل بـ JWT/Identity ويبقى `UserData` هو نقطة الربط الوحيدة.

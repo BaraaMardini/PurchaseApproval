@@ -52,4 +52,35 @@ public static async Task<ApiResult<UserDTO>> GetUserByIDAsync(
     }
     return result;
 }
+
+    public static async Task<ApiResult<List<PurchaseLookupUser>>> GetAllActiveUsersAsync(CancellationToken cancellationToken = default)
+    {
+        var items = new List<PurchaseLookupUser>();
+        try
+        {
+            await using var connection = new SqlConnection(connectionString._connectionString);
+            await using var command = new SqlCommand("SP_GetAllActiveUsers", connection)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+
+            await connection.OpenAsync(cancellationToken);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                items.Add(ReadLookup(reader));
+            }
+
+            return new(items, null, ErrorType.None);
+        }
+        catch (SqlException)
+        {
+            return new(null, "Could not load purchase lookups.", ErrorType.DatabaseError);
+        }
+    }
+
+    internal static PurchaseLookupUser ReadLookup(SqlDataReader reader)
+    {
+        return new(reader.GetInt32(0), reader.GetString(1), reader.GetInt32(2) == (int)UserRole.Manager);
+    }
 }
